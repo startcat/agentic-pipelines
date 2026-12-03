@@ -230,7 +230,7 @@ describe('preflight', () => {
     const auth = report.checks.find((c) => c.kind === 'auth');
     expect(auth!.ok).toBe(false);
     expect(auth!.detail).toBe(
-      "Claude Code session expired on 2026-10-24: put ANTHROPIC_API_KEY in the data repo's .env, or sign in again with `claude`",
+      "Claude Code session expired on 2026-10-24: put ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN in the data repo's .env, or sign in again with `claude`",
     );
   });
 
@@ -260,6 +260,41 @@ describe('preflight', () => {
     const auth = report.checks.find((c) => c.kind === 'auth');
     expect(auth!.ok).toBe(true);
     expect(auth!.detail).toContain('.env');
+  });
+
+  // A long-lived subscription token from `claude setup-token`: the route on a
+  // Linux server with no Claude Code session and no API key.
+  test('accepts CLAUDE_CODE_OAUTH_TOKEN from the data repo .env', async () => {
+    writeFileSync(join(repoRoot, 'agents', 'local-writer.md'), '# w');
+    const report = await preflight(AGENT_PIPELINE, {
+      repoRoot, userClaudeDir: claudeDir,
+      processEnv: {}, dotEnv: { MY_TOKEN: 's', CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat01-x' }, probes: okProbes,
+    });
+    const auth = report.checks.find((c) => c.kind === 'auth');
+    expect(auth!.ok).toBe(true);
+    expect(auth!.detail).toBe('CLAUDE_CODE_OAUTH_TOKEN present (.env)');
+  });
+
+  test('accepts CLAUDE_CODE_OAUTH_TOKEN from the environment', async () => {
+    writeFileSync(join(repoRoot, 'agents', 'local-writer.md'), '# w');
+    const report = await preflight(AGENT_PIPELINE, {
+      repoRoot, userClaudeDir: claudeDir,
+      processEnv: { CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat01-x' }, dotEnv: { MY_TOKEN: 's' }, probes: okProbes,
+    });
+    const auth = report.checks.find((c) => c.kind === 'auth');
+    expect(auth!.ok).toBe(true);
+    expect(auth!.detail).toBe('CLAUDE_CODE_OAUTH_TOKEN present (environment)');
+  });
+
+  test('ANTHROPIC_API_KEY still wins over CLAUDE_CODE_OAUTH_TOKEN', async () => {
+    writeFileSync(join(repoRoot, 'agents', 'local-writer.md'), '# w');
+    const report = await preflight(AGENT_PIPELINE, {
+      repoRoot, userClaudeDir: claudeDir,
+      processEnv: {},
+      dotEnv: { MY_TOKEN: 's', ANTHROPIC_API_KEY: 'sk-from-env', CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat01-x' },
+      probes: okProbes,
+    });
+    expect(report.checks.find((c) => c.kind === 'auth')!.detail).toBe('ANTHROPIC_API_KEY present (.env)');
   });
 
   test('a pipeline without agent steps does not require Claude credentials', async () => {

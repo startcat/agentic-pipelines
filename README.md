@@ -113,7 +113,8 @@ not the SDK:
 
 - `tools:` is a closed list, deny by default. `Bash` and any form of
   arbitrary code execution are always forbidden. If a step needs to run
-  commands, it should be a `shell` step.
+  commands, it should be a `shell` step. `WebSearch` and `WebFetch` can be
+  granted; `WebFetch` only accepts `http` and `https`, never `file://`.
 - A custom `PreToolUse` hook rules on every call: `cwd` is the only
   **write** root; `additional_dirs` widens **read** access only. Every denial
   is recorded in the run.
@@ -217,10 +218,12 @@ Supported platforms: **macOS (launchd) and Linux (systemd)**. On Linux, see
 also [Install on Linux](#install-on-linux).
 
 You need **Bun** (tested with 1.3.9), a compatible **Node** on the `PATH` and
-`git`. Pipelines with `agent` steps also need an **Anthropic API key**: create
-one in the [Claude Console](https://platform.claude.com/) and put it in the
-data repo's `.env` as `ANTHROPIC_API_KEY=...` (that's what a scheduled run
-sees). Full list in [Requirements and environment](docs/reference.md#requirements-and-environment).
+`git`. Pipelines with `agent` steps also need Claude credentials: an
+**Anthropic API key** (create one in the
+[Claude Console](https://platform.claude.com/)) in the data repo's `.env` as
+`ANTHROPIC_API_KEY=...` (that's what a scheduled run sees), or
+`CLAUDE_CODE_OAUTH_TOKEN=...` from `claude setup-token` in the same `.env`
+(it uses your Claude subscription instead of the API). Full list in [Requirements and environment](docs/reference.md#requirements-and-environment).
 
 ```bash
 git clone https://github.com/startcat/agentic-pipelines.git
@@ -272,6 +275,11 @@ sudo loginctl enable-linger $USER
   `bash --posix` instead of `sh`: Ubuntu's `/bin/sh` is dash, which doesn't
   support `set -o pipefail`. `bash` must be installed (it is on any standard
   Debian or Ubuntu); `doctor` checks it.
+- **Claude credentials.** A server usually has no Claude Code session:
+  generate a subscription token with `claude setup-token` on your machine and
+  put it in the data repo's `.env` (`CLAUDE_CODE_OAUTH_TOKEN=...`), or use
+  `ANTHROPIC_API_KEY`. `doctor` says which one it sees, without showing the
+  value. If both are set, the API key wins.
 - **Notifications.** Channel scripts (`notify.channel`) belong to the data
   repo, not the engine. A server has no desktop notifications, so use a
   channel that goes out over the network: for example, a script that posts

@@ -109,15 +109,20 @@ export async function loadLocalParams(
 }
 
 /**
- * Claude credential for `agent` steps, taken from the data repo's `.env`.
+ * Claude credential for `agent` steps, taken from the data repo's `.env`: an
+ * API key or a subscription token from `claude setup-token`.
  * Under launchd the process environment does not carry it (the plist only has
  * PATH and HOME), so the `.env` is the route that works the same by hand and
  * scheduled. If it is not there, the SDK subprocess uses the one from the
  * environment.
  */
 export function collectAgentAuth(ctx: RepoContext): Record<string, string> {
-  const key = ctx.dotEnv.ANTHROPIC_API_KEY;
-  return key ? { ANTHROPIC_API_KEY: key } : {};
+  const auth: Record<string, string> = {};
+  for (const name of ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN']) {
+    const value = ctx.dotEnv[name];
+    if (value) auth[name] = value;
+  }
+  return auth;
 }
 
 /** Secrets declared by a pipeline or a notify channel, taken from the .env or the environment. */

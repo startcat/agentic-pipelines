@@ -800,7 +800,9 @@ email through the `email` channel when it finishes.
 - **`@anthropic-ai/claude-agent-sdk`** `^0.3.222`: `agent` steps.
 - **`commander`**, **`yaml`**, **`zod`**: CLI, YAML parsing, schema
   validation.
-- An **Anthropic API key** for `agent` steps, as `ANTHROPIC_API_KEY` in the
+- Claude credentials for `agent` steps: an **Anthropic API key** as
+  `ANTHROPIC_API_KEY`, or a subscription token from `claude setup-token` as
+  `CLAUDE_CODE_OAUTH_TOKEN` (the API key wins if both are set), in the
   data repo's `.env` (the only place a scheduled run, from `launchd` or
   `systemd`, can read it from) or in
   the environment; the `.env` value wins. `doctor` and `run` check it as the
