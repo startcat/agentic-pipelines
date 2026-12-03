@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadPipeline, loadRepoContext, parseDotEnv } from '../../src/cli/context.ts';
+import { collectAgentAuth, loadPipeline, loadRepoContext, parseDotEnv } from '../../src/cli/context.ts';
 
 let root: string;
 
@@ -76,5 +76,13 @@ describe('loadPipeline', () => {
     );
     const ctx = await loadRepoContext(root);
     await expect(loadPipeline(ctx, 'mismatched')).rejects.toThrow(/mismatched.*other-name|other-name.*mismatched/s);
+  });
+});
+
+describe('collectAgentAuth', () => {
+  test('passes CLAUDE_CODE_OAUTH_TOKEN from .env', async () => {
+    writeFileSync(join(root, '.env'), 'CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-x\nOTHER=y\n');
+    const ctx = await loadRepoContext(root);
+    expect(collectAgentAuth(ctx)).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat01-x' });
   });
 });

@@ -130,6 +130,30 @@ describe('composeAgentEnv', () => {
   });
 });
 
+describe('composeAgentEnv with a subscription token', () => {
+  test('carries CLAUDE_CODE_OAUTH_TOKEN from the process environment', () => {
+    const previous = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+    process.env.CLAUDE_CODE_OAUTH_TOKEN = 'ap-test-oauth-from-environment';
+    try {
+      expect(composeAgentEnv({}).CLAUDE_CODE_OAUTH_TOKEN).toBe('ap-test-oauth-from-environment');
+    } finally {
+      if (previous === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
+      else process.env.CLAUDE_CODE_OAUTH_TOKEN = previous;
+    }
+  });
+  test('the .env CLAUDE_CODE_OAUTH_TOKEN (agentAuth) wins over the process one', () => {
+    const previous = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+    process.env.CLAUDE_CODE_OAUTH_TOKEN = 'ap-test-oauth-from-environment';
+    try {
+      const env = composeAgentEnv({}, { CLAUDE_CODE_OAUTH_TOKEN: 'ap-test-oauth-from-dotenv' });
+      expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBe('ap-test-oauth-from-dotenv');
+    } finally {
+      if (previous === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
+      else process.env.CLAUDE_CODE_OAUTH_TOKEN = previous;
+    }
+  });
+});
+
 describe('validateOutputs', () => {
   test('accepts an object that meets the contract', () => {
     const result = validateOutputs({ n: 7, s: 'x', b: true, arr: ['a'] }, {

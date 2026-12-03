@@ -115,8 +115,22 @@ export const TOOL_FS_PROFILES: Record<string, ToolFsProfile> = {
       '-n', '-i', '-o', 'type', 'head_limit', 'offset', 'multiline',
     ],
   },
+  // Web tools: no filesystem surface. `WebFetch` is `kind: 'url'` like
+  // `browser_navigate`, so `file://` (a local read) is denied; `WebSearch`
+  // only takes a query. `knownFields` read from `sdk-tools.d.ts`
+  // (`WebFetchInput`/`WebSearchInput`) on 2026-12-03.
+  WebFetch: {
+    kind: 'url',
+    field: 'url',
+    schemes: ['http', 'https'],
+    knownFields: ['url', 'prompt'],
+  },
+  WebSearch: {
+    kind: 'none',
+    knownFields: ['query', 'allowed_domains', 'blocked_domains'],
+  },
   /**
-   * NOT listed in `sdk-tools.d.ts` (unlike the 6 native entries above)
+   * NOT listed in `sdk-tools.d.ts` (unlike the native entries above)
    * because it is not a capability a step grants via `step.tools`/
    * `allowedTools` (`agent.ts`, `options.allowedTools = step.tools`): it is
    * the channel through which the SDK RETURNS the result when `outputFormat`

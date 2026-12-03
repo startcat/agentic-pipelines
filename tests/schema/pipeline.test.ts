@@ -656,6 +656,22 @@ steps:
   });
 });
 
+describe('tools: web tools', () => {
+  test('accepts WebSearch and WebFetch in an agent step', () => {
+    const p = parsePipeline(`
+name: demo
+description: d
+version: 1
+steps:
+  - id: a
+    agent: writer
+    prompt: p.md
+    tools: [Read, Write, WebSearch, WebFetch]
+`);
+    expect((p.steps[0] as AgentStep).tools).toEqual(['Read', 'Write', 'WebSearch', 'WebFetch']);
+  });
+});
+
 describe('when guards — specific messages', () => {
   function parseWhen(guard: string): PipelineParseError {
     try {

@@ -285,30 +285,35 @@ export async function preflight(
   // exists, and only if the pipeline has some `agent` step — a shell-only one
   // doesn't talk to Claude and must not be blocked for lacking credentials.
   // The documented route is an API key, in the data repo's `.env` (it is the
-  // only thing that reaches a run launched by launchd) or in the environment.
+  // only thing that reaches a run launched by launchd) or in the environment;
+  // then a subscription token from `claude setup-token`
+  // (CLAUDE_CODE_OAUTH_TOKEN), the route on a server with no Claude Code
+  // session; otherwise the machine's Claude Code session.
   if (pipeline.steps.some((step) => step.type === 'agent')) {
-    const apiKeySource = env.dotEnv.ANTHROPIC_API_KEY
-      ? '.env'
-      : env.processEnv.ANTHROPIC_API_KEY
-        ? 'environment'
-        : undefined;
+    const sourceOf = (name: string): '.env' | 'environment' | undefined =>
+      env.dotEnv[name] ? '.env' : env.processEnv[name] ? 'environment' : undefined;
+    const apiKeySource = sourceOf('ANTHROPIC_API_KEY');
+    const oauthSource = apiKeySource ? undefined : sourceOf('CLAUDE_CODE_OAUTH_TOKEN');
+    const tokenFound = Boolean(apiKeySource || oauthSource);
     const sessionFile = join(env.userClaudeDir, '.credentials.json');
-    const hasSessionFile = apiKeySource ? false : await exists(sessionFile);
+    const hasSessionFile = tokenFound ? false : await exists(sessionFile);
     const expiredOn = hasSessionFile ? await sessionExpiredOn(sessionFile, env.now ?? new Date()) : undefined;
-    const hasKeychain = apiKeySource || hasSessionFile ? false : await probes.hasKeychainSession();
+    const hasKeychain = tokenFound || hasSessionFile ? false : await probes.hasKeychainSession();
     checks.push({
       kind: 'auth',
       name: 'claude',
-      ok: Boolean(apiKeySource) || (hasSessionFile && !expiredOn) || hasKeychain,
+      ok: tokenFound || (hasSessionFile && !expiredOn) || hasKeychain,
       detail: apiKeySource
         ? `ANTHROPIC_API_KEY present (${apiKeySource})`
-        : expiredOn
-          ? `Claude Code session expired on ${expiredOn}: put ANTHROPIC_API_KEY in the data repo's .env, or sign in again with \`claude\``
-          : hasSessionFile
-            ? 'Claude Code session signed in'
-            : hasKeychain
-              ? 'Claude Code session in the keychain'
-              : "no credentials: put ANTHROPIC_API_KEY in the data repo's .env",
+        : oauthSource
+          ? `CLAUDE_CODE_OAUTH_TOKEN present (${oauthSource})`
+          : expiredOn
+            ? `Claude Code session expired on ${expiredOn}: put ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN in the data repo's .env, or sign in again with \`claude\``
+            : hasSessionFile
+              ? 'Claude Code session signed in'
+              : hasKeychain
+                ? 'Claude Code session in the keychain'
+                : "no credentials: put ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN in the data repo's .env",
     });
   }
 
