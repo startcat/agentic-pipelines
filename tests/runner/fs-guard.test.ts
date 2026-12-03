@@ -300,6 +300,28 @@ describe('evaluateToolCall — never throws, always denies', () => {
   });
 });
 
+describe('evaluateToolCall — web tools', () => {
+  test('WebFetch with an https url is allowed', () => {
+    const { cwd } = sandbox();
+    const roots = captureRoots(cwd, []);
+    expect(evaluateToolCall('WebFetch', { url: 'https://example.com/page', prompt: 'summary' }, roots))
+      .toEqual({ allowed: true });
+  });
+
+  test('WebFetch with a file:// url is denied', () => {
+    const { cwd } = sandbox();
+    const roots = captureRoots(cwd, []);
+    const result = evaluateToolCall('WebFetch', { url: 'file:///etc/passwd', prompt: 'x' }, roots);
+    expect(result.allowed).toBe(false);
+  });
+
+  test('WebSearch is allowed', () => {
+    const { cwd } = sandbox();
+    const roots = captureRoots(cwd, []);
+    expect(evaluateToolCall('WebSearch', { query: 'x' }, roots)).toEqual({ allowed: true });
+  });
+});
+
 describe('TOOL_FS_PROFILES — full coverage', () => {
   test('all native tools of the engine have a profile', () => {
     for (const name of ['Read', 'Write', 'Edit', 'NotebookEdit', 'Glob', 'Grep']) {
