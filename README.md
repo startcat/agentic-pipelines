@@ -769,20 +769,20 @@ everything else works exactly as before.
 **Linking a repo.** In the app, ask for a code; then, from the data repo:
 
 ```bash
-pipelines cloud link 7KQ-4MD     # the code from the app; it expires after 10 minutes and works once
+pipelines cloud link 7KQ-4MD     # the code from the app; it expires and works once
 pipelines cloud status           # is it linked, to which account, when was the last good send, is the job loaded?
 ```
 
 `link` stores a token in `cloud.json`, sends the history of the last 90 days (it is stored but never raises alerts),
 and installs a job (`cat.start.pipelines-cloud`) that sends a heartbeat every 10 minutes. From then on the runner also
-reports each step while a run is in progress and its final state when it closes, without slowing it down (it waits 5
-seconds at most). Each repo is linked separately; all the repos on a machine share the same job and the same server.
+reports each step while a run is in progress, and its final state when it closes. The run itself is never delayed or
+failed by this; at the end the process may stay up for at most 5 seconds. Each repo is linked separately; all the repos on a machine share the same job and the same server.
 
 **What is sent, and what is not.** A status summary travels:
 
 - about the machine: its own id, its name, the system (`macos` or `linux`), the scheduler, the time zone and the engine
   version;
-- about each pipeline: name, description, verdict, trigger and work status, the cron expressions from the YAML and the
+- about each pipeline: name, description (the one you wrote in the YAML), verdict, trigger and work status, the cron expressions from the YAML and the
   next run; if it cannot be read, only its name and a short engine message saying why (the first paragraph of the
   error, 200 characters at most);
 - about each run: pipeline, id, status, dates, duration, cost, whether it was forced, the reason for a skip and, per
