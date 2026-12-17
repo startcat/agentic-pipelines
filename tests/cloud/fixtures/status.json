@@ -1,0 +1,48 @@
+{
+  "generatedAt": "2026-12-17T08:05:00.000Z",
+  "repo": "/Users/someone/work/pipelines",
+  "scheduler": "systemd",
+  "timeZone": "Europe/Madrid",
+  "summary": { "line": "1 pipeline needs attention", "tone": "bad", "sub": "site-checks failed on its last run" },
+  "pipelines": [
+    {
+      "name": "site-checks",
+      "description": "Checks a site and publishes a report",
+      "verdict": { "line": "Failing", "tone": "bad" },
+      "trigger": "installed",
+      "work": "failing",
+      "contradiction": false,
+      "consecutiveSkips": 0,
+      "triggers": ["0 9 * * *"],
+      "lastRun": {
+        "id": "2026-12-17T09-00-00Z-d4e5f6",
+        "status": "failed",
+        "startedAt": "2026-12-17T09:00:00.000Z",
+        "startedLabel": "today 10:00",
+        "costUsd": 1.75,
+        "forced": true
+      },
+      "next": "2026-12-18T08:00:00.000Z",
+      "nextLabel": "tomorrow 09:00"
+    },
+    {
+      "name": "weekly-report",
+      "description": "Manual report",
+      "verdict": { "line": "Never worked", "tone": "neutral" },
+      "trigger": "no-trigger",
+      "work": "never-worked",
+      "contradiction": false,
+      "consecutiveSkips": 0,
+      "triggers": [],
+      "lastRun": null,
+      "next": null,
+      "nextReason": "manual"
+    },
+    { "name": "broken-one", "error": "pipeline.yaml: steps: Required" }
+  ],
+  "costs": {
+    "month": { "label": "December 2026", "total": 1.75, "runs": 1, "withAgent": 1 },
+    "previous": { "label": "November 2026", "total": 0 },
+    "unreadableRuns": 0
+  }
+}

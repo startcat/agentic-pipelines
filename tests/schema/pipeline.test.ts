@@ -483,6 +483,25 @@ steps:
     expect((p.steps[0] as { tools: string[] }).tools).toContain('mcp__playwright__browser_navigate');
   });
 
+  test('rejects a pipeline name longer than 200 characters and accepts one of exactly 200', () => {
+    const yamlWith = (name: string) => `
+name: ${name}
+description: d
+version: 1
+steps:
+  - id: a
+    type: shell
+    run: 'true'
+`;
+    expect(parsePipeline(yamlWith('a'.repeat(200))).name).toHaveLength(200);
+    try {
+      parsePipeline(yamlWith('a'.repeat(201)));
+      throw new Error('should have thrown');
+    } catch (e) {
+      expect((e as Error).message).toContain('at most 200 characters');
+    }
+  });
+
   test('rejects an MCP server name that is not kebab-case', () => {
     try {
       parsePipeline(`

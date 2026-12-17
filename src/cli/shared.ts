@@ -1,4 +1,5 @@
 import { writeSync } from 'node:fs';
+import { cloudObserver, reportRunFinal } from '../cloud/report.ts';
 import { ChannelFailedError, dispatchNotify } from '../notify/dispatch.ts';
 import type { PreflightReport } from '../preflight/check.ts';
 import type { RunStore } from '../runs/store.ts';
@@ -126,6 +127,25 @@ export async function notifyRunClosed(
     console.error(`warning: notify failed: ${(err as Error).message}`);
   }
 }
+
+/**
+ * What `run` and `resume` do around a run besides running it; injectable so
+ * tests can see the order. `observer` gives the runner's `onRunChanged` (or
+ * `undefined`); `reportFinal` goes once the run is closed and notified, after
+ * the lock is released.
+ */
+export type RunHooks = {
+  notify: typeof notifyRunClosed;
+  observer: (root: string) => ((run: RunRecord) => void) | undefined;
+  reportFinal: (root: string, run: RunRecord, pipeline: Pipeline) => Promise<void>;
+};
+
+/** With no `cloud.json` the cloud hooks do nothing: no process, no request, no output. */
+export const RUN_HOOKS: RunHooks = {
+  notify: notifyRunClosed,
+  observer: (root) => cloudObserver(root),
+  reportFinal: (root, run, pipeline) => reportRunFinal(root, run, { pipeline }),
+};
 
 /**
  * Writes to stdout and WAITS for it to go out.

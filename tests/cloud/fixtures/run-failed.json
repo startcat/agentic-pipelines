@@ -1,0 +1,69 @@
+{
+  "id": "2026-12-17T09-00-00Z-d4e5f6",
+  "pipeline": "site-checks",
+  "pipelineVersion": 1,
+  "status": "failed",
+  "startedAt": "2026-12-17T09:00:00.000Z",
+  "finishedAt": "2026-12-17T09:02:05.000Z",
+  "params": {
+    "target": "example.org"
+  },
+  "steps": {
+    "fetch": {
+      "id": "fetch",
+      "status": "success",
+      "startedAt": "2026-12-17T09:00:00.100Z",
+      "durationMs": 900,
+      "outputs": {},
+      "effects": [],
+      "attempts": 1
+    },
+    "review": {
+      "id": "review",
+      "status": "failed",
+      "startedAt": "2026-12-17T09:00:01.000Z",
+      "durationMs": 120000,
+      "outputs": {},
+      "effects": [],
+      "attempts": 2,
+      "costUsd": 1.75,
+      "inputTokens": 1000,
+      "outputTokens": 500,
+      "toolsUsed": [
+        "Read",
+        "Bash"
+      ],
+      "error": "line 1: something went wrong in the review step\nline 2: something went wrong in the review step\nline 3: something went wrong in the review step\nline 4: something went wrong in the review step\nline 5: something went wrong in the review step\nline 6: something went wrong in the review step\nline 7: something went wrong in the review step\nline 8: something went wrong in the review step\nline 9: something went wrong in the review step\nline 10: something went wrong in the review step\nline 11: something went wrong in the review step\nline 12: something went wrong in the review step",
+      "denials": [
+        {
+          "toolName": "Bash",
+          "toolUseId": "t1",
+          "reason": "not allowed",
+          "source": "both"
+        },
+        {
+          "toolName": "Write",
+          "toolUseId": "t2",
+          "source": "hook-log"
+        }
+      ]
+    },
+    "cleanup": {
+      "id": "cleanup",
+      "status": "success",
+      "startedAt": "2026-12-17T09:02:04.000Z",
+      "durationMs": 50,
+      "outputs": {},
+      "effects": [],
+      "attempts": 1
+    }
+  },
+  "totalCostUsd": 1.75,
+  "forced": true,
+  "notify": {
+    "channel": "mail",
+    "code": 0,
+    "at": "2026-12-17T09:02:06.000Z",
+    "log": "sent"
+  }
+}

@@ -294,7 +294,10 @@ const defaultsSchema = z
 
 const pipelineSchema = z
   .object({
-    name: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'must be lowercase kebab-case'),
+    name: z
+      .string()
+      .max(200, 'must be at most 200 characters (Pipelines Cloud refuses longer names)')
+      .regex(/^[a-z0-9][a-z0-9-]*$/, 'must be lowercase kebab-case'),
     description: z.string().min(1),
     version: z.number().int().min(1),
     params: z.record(paramSchema).default({}),

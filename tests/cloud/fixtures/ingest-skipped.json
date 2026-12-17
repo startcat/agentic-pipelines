@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "machine": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "test-machine",
+    "os": "linux",
+    "scheduler": "systemd",
+    "timeZone": "Europe/Madrid",
+    "engineVersion": "0.1.0"
+  },
+  "backfill": false,
+  "panorama": null,
+  "runs": [
+    {
+      "pipeline": "site-checks",
+      "id": "2026-12-17T10-00-00Z-778899",
+      "status": "skipped",
+      "startedAt": "2026-12-17T10:00:00.000Z",
+      "finishedAt": "2026-12-17T10:00:00.400Z",
+      "durationMs": 400,
+      "costUsd": null,
+      "forced": false,
+      "skipReason": "nothing new since the last run",
+      "steps": [
+        {
+          "id": "fetch",
+          "type": "shell",
+          "status": "skipped",
+          "durationMs": null,
+          "costUsd": null,
+          "capUsd": null,
+          "skipReason": "not reached",
+          "blockedActions": 0
+        },
+        {
+          "id": "review",
+          "type": "agent",
+          "status": "skipped",
+          "durationMs": null,
+          "costUsd": null,
+          "capUsd": 2.5,
+          "skipReason": "not reached",
+          "blockedActions": 0
+        },
+        {
+          "id": "publish",
+          "type": "shell",
+          "status": "skipped",
+          "durationMs": null,
+          "costUsd": null,
+          "capUsd": null,
+          "skipReason": "not reached",
+          "blockedActions": 0
+        },
+        {
+          "id": "cleanup",
+          "type": "shell",
+          "status": "skipped",
+          "durationMs": null,
+          "costUsd": null,
+          "capUsd": null,
+          "skipReason": "not reached",
+          "blockedActions": 0
+        }
+      ],
+      "failedStep": null,
+      "errorTail": null,
+      "blockedActions": 0
+    }
+  ]
+}

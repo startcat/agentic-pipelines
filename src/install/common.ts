@@ -107,6 +107,14 @@ export function cronToCalendarIntervals(cron: string): CalendarInterval[] {
  */
 export const LABEL_PREFIX = 'cat.start.pipelines';
 
+/**
+ * Label of the optional cloud connector's heartbeat job. It is not a pipeline
+ * (no dot, no pipeline folder), so the collision scans skip it: its files carry
+ * HOME, the engine path and the logs path, which any pipeline path param can
+ * legitimately contain.
+ */
+export const CLOUD_JOB_LABEL = 'cat.start.pipelines-cloud';
+
 export function labelFor(pipelineName: string): string {
   return `${LABEL_PREFIX}.${pipelineName}`;
 }
@@ -248,7 +256,7 @@ export function foreignJobsMentioning(
 ): string[] {
   const hits: string[] = [];
   for (const agent of agents) {
-    if (agent.label === ownLabel) continue;
+    if (agent.label === ownLabel || agent.label === CLOUD_JOB_LABEL) continue;
     if (paths.some((path) => agent.contents.includes(path))) hits.push(agent.label);
   }
   return hits;

@@ -744,3 +744,75 @@ always:
     expect(record.steps['cleanup-2']!.status).toBe('success');
   });
 });
+
+describe('runPipeline — onRunChanged', () => {
+  const TWO_STEPS = `
+name: demo
+description: d
+version: 1
+steps:
+  - id: a
+    type: shell
+    run: 'true'
+  - id: b
+    type: shell
+    run: 'true'
+`;
+
+  test('the observer is called at the start, at each step and at the end', async () => {
+    const seen: string[] = [];
+    const record = await run(TWO_STEPS, {
+      // The record is mutated as the run goes on: what each call saw is copied now.
+      onRunChanged: (r: { status: string; steps: Record<string, unknown> }) =>
+        seen.push(`${r.status}:${Object.keys(r.steps).join(',')}`),
+    });
+    expect(record.status).toBe('success');
+    expect(seen.length).toBeGreaterThanOrEqual(4);
+    expect(seen[0]).toBe('running:');
+    expect(seen).toContain('running:a');
+    expect(seen).toContain('running:a,b');
+    expect(seen.at(-1)).toBe('success:a,b');
+  });
+
+  test('skipped and always steps are told too', async () => {
+    const seen: string[] = [];
+    await run(
+      `
+name: demo
+description: d
+version: 1
+steps:
+  - id: n
+    type: shell
+    run: echo '{"count":0}'
+    outputs: { count: number }
+  - id: a
+    type: shell
+    run: 'true'
+    when: "{{n.count}} > 0"
+always:
+  - id: z
+    run: 'true'
+`,
+      { onRunChanged: (r: { status: string; steps: Record<string, unknown> }) => seen.push(`${r.status}:${Object.keys(r.steps).join(',')}`) },
+    );
+    expect(seen).toEqual(['running:', 'running:n', 'running:n,a', 'running:n,a,z', 'success:n,a,z']);
+  });
+
+  test('an observer that throws does not break the run', async () => {
+    const quiet = await run(TWO_STEPS);
+    const throwing = await run(TWO_STEPS, {
+      onRunChanged: () => {
+        throw new Error('observer down');
+      },
+    });
+    const rejecting = await run(TWO_STEPS, { onRunChanged: async () => Promise.reject(new Error('observer down')) });
+    for (const r of [throwing, rejecting]) {
+      expect(r.status).toBe(quiet.status);
+      expect(Object.keys(r.steps)).toEqual(Object.keys(quiet.steps));
+      expect((await store.readRun('demo', r.id))!.status).toBe('success');
+    }
+    // An unhandled rejection would surface after the run: give it the chance.
+    await Bun.sleep(10);
+  });
+});

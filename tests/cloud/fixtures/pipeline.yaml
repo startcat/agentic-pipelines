@@ -1,0 +1,17 @@
+name: site-checks
+description: Checks a site and publishes a report
+version: 1
+steps:
+  - id: fetch
+    type: shell
+    run: 'true'
+  - id: review
+    agent: writer
+    prompt: steps/review.md
+    max_cost_usd: 2.5
+  - id: publish
+    type: shell
+    run: 'true'
+always:
+  - id: cleanup
+    run: 'true'

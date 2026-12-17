@@ -1,0 +1,11 @@
+{
+  "id": "2026-12-17T10-00-00Z-778899",
+  "pipeline": "site-checks",
+  "pipelineVersion": 1,
+  "status": "skipped",
+  "startedAt": "2026-12-17T10:00:00.000Z",
+  "finishedAt": "2026-12-17T10:00:00.400Z",
+  "params": {},
+  "steps": {},
+  "skipReason": "nothing new since the last run"
+}

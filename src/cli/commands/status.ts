@@ -1,10 +1,10 @@
 import type { Command } from 'commander';
 import { RunStore } from '../../runs/store.ts';
-import { collectOverview, schedulerLabel } from '../../web/collect.ts';
+import { collectOverview, schedulerLabel, type FactsSource } from '../../web/collect.ts';
 import { collectJobFacts } from '../../web/facts.ts';
 import { listPipelineNames, loadPipeline, type RepoContext } from '../context.ts';
 import { withContext, writeStdout } from '../shared.ts';
-import { repoCostRuns, toStatusJson } from '../status-json.ts';
+import { repoCostRuns, toStatusJson, type StatusJson } from '../status-json.ts';
 
 /**
  * The overview as JSON, from the same reads as the dashboard. Only reads.
@@ -14,15 +14,19 @@ import { repoCostRuns, toStatusJson } from '../status-json.ts';
  * that can't be read is an entry with its `error`, not a failed command.
  * `costs` is always the whole repo's, like `/costs`.
  */
-async function printStatusJson(ctx: RepoContext, name: string | undefined): Promise<void> {
+export async function buildStatusJson(
+  ctx: RepoContext,
+  name: string | undefined,
+  now: Date,
+  facts: FactsSource = collectJobFacts,
+): Promise<StatusJson> {
   const all = await listPipelineNames(ctx);
   let names = all;
   if (name !== undefined) {
     if (!all.includes(name)) await loadPipeline(ctx, name);
     names = [name];
   }
-  const now = new Date();
-  const overview = await collectOverview(ctx, names, now, collectJobFacts);
+  const overview = await collectOverview(ctx, names, now, facts);
   // With every pipeline the overview already read every run: `.runs/` is not
   // walked twice.
   const costs =
@@ -30,8 +34,11 @@ async function printStatusJson(ctx: RepoContext, name: string | undefined): Prom
       ? { runs: overview.costRuns, unreadable: overview.unreadableRuns }
       : await repoCostRuns(ctx);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const json = toStatusJson({ overview, costs, repo: ctx.root, scheduler: schedulerLabel(), timeZone, now });
-  writeStdout(JSON.stringify(json, null, 2));
+  return toStatusJson({ overview, costs, repo: ctx.root, scheduler: schedulerLabel(), timeZone, now });
+}
+
+async function printStatusJson(ctx: RepoContext, name: string | undefined): Promise<void> {
+  writeStdout(JSON.stringify(await buildStatusJson(ctx, name, new Date()), null, 2));
 }
 
 export function registerStatus(program: Command): void {

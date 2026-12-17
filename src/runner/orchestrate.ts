@@ -26,6 +26,13 @@ export type RunOptions = {
   agentRunner?: typeof runAgentStep;
   /** Injectable for tests: avoids real waits between retries. */
   sleepFn?: (ms: number) => Promise<void>;
+  /**
+   * Told of every change of the run: once it exists, after each step is
+   * written (skipped and `always:` ones too) and once it is closed. Called
+   * synchronously and never awaited; whatever it throws or rejects is
+   * swallowed, so an observer can neither fail nor delay the run.
+   */
+  onRunChanged?: (run: RunRecord) => void;
 };
 
 const PIPELINE_DIR = 'pipelines';
@@ -101,6 +108,19 @@ async function attempt(
   }
 }
 
+/** Tells the observer, if any; nothing it does reaches the run. */
+function tell(options: RunOptions, run: RunRecord): void {
+  if (!options.onRunChanged) return;
+  try {
+    const result: unknown = options.onRunChanged(run);
+    // Typed as returning void, but an async observer would leave a rejection
+    // nobody handles, which can end the process.
+    if (result !== undefined) Promise.resolve(result).catch(() => {});
+  } catch {
+    // The observer is never part of the run.
+  }
+}
+
 /**
  * Runs a pipeline step by step.
  *
@@ -141,6 +161,7 @@ export async function runPipeline(options: RunOptions): Promise<RunRecord> {
         new Date(),
         options.forced ?? false,
       );
+  tell(options, run);
 
   const scope: InterpolationScope = { params: options.params, steps: {} };
   for (const [id, record] of Object.entries(run.steps)) {
@@ -186,6 +207,7 @@ export async function runPipeline(options: RunOptions): Promise<RunRecord> {
       attempts: 0,
       skipReason: reason,
     });
+    tell(options, run);
     propagateSkip(id);
   }
 
@@ -251,6 +273,7 @@ export async function runPipeline(options: RunOptions): Promise<RunRecord> {
     };
 
     await store.writeStep(run, record);
+    tell(options, run);
     // `outcome.log` already arrives redacted from the runner itself (shell.ts
     // and agent.ts redact on every return path): it is NOT redacted a second
     // time here. A second filter invites relaxing the first.
@@ -286,9 +309,11 @@ export async function runPipeline(options: RunOptions): Promise<RunRecord> {
       costUsd: outcome.costUsd,
       error: outcome.ok ? undefined : outcome.error,
     });
+    tell(options, run);
     await store.writeStepLog(run, step.id, outcome.log);
   }
 
   await store.finishRun(run, sawHardFailure ? 'failed' : 'success');
+  tell(options, run);
   return run;
 }
