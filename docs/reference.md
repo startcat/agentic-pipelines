@@ -30,6 +30,11 @@ see the [README](../README.md).
   - [`validate`: the five rules and `--file`](#validate-the-five-rules-and---file)
   - [`status --json`](#status---json)
   - [Exit codes](#exit-codes)
+- [What the cloud mode sends](#what-the-cloud-mode-sends)
+  - [What is sent](#what-is-sent)
+  - [What is never sent](#what-is-never-sent)
+  - [Error clipping](#error-clipping)
+  - [Where everything lives (cloud)](#where-everything-lives-cloud)
 - [`.runs/`: what is persisted](#runs-what-is-persisted)
 - [Data repo layout](#data-repo-layout)
 - [Requirements and environment](#requirements-and-environment)
@@ -533,6 +538,10 @@ current directory.
 | `status` | `pipelines status [name] [-n, --limit <n>] [--json]` | Lists the latest runs (5 by default) of one pipeline, or of all of them if the name is omitted: id, status, cost, skip reason if any. With `--json`, prints the dashboard's overview instead (verdict, next run, last run, month spend); see [`status --json`](#status---json). |
 | `show` | `pipelines show <name> <run-id> [step]` | Dumps the full `RunRecord` as JSON, or the `StepRecord` of a specific step if given (including `denials` if the step had any tool denied). The `RunRecord` includes `notify` when the channel was invoked: channel, exit code, timestamp and the (redacted) tail of its output, also when the channel failed. The `error` of a failed shell step includes the last lines of its stderr. |
 | `web` | `pipelines web [-p, --port <n>]` | Starts a local, read-only server over the repo and its runs: health overview (with the trigger axis and the work axis, the next run and this month's spend), a costs page (`/costs`), a page per pipeline (with its spending caps), run detail (with the outputs of its agent steps) and the log of each finished step with numbered lines (a step gets its page as soon as it ends; the run's page updates itself while it runs). Follows the system's light or dark mode and serves its fonts locally. Listens only on `127.0.0.1`, with no flag to change it: exposing it to the network is a different design, with its own conversation about auth. Default port **7717**. |
+| `cloud link` | `pipelines cloud link <code>` | Links this repo to Pipelines Cloud (optional, paid) with the code the app shows. Stores the token in `cloud.json`, sends the overview and the last 90 days of history as history (`backfill`: stored, never alerts) and then installs the heartbeat job. If the repo was already linked, it is replaced with a new token. All the repos on a machine go to the same server: if others are linked to a different one, it refuses without contacting anyone (unlink them first or use another `PIPELINES_CLOUD_DIR`). Warns on stderr if the server is on `http://` and is not this machine. See [What the cloud mode sends](#what-the-cloud-mode-sends). |
+| `cloud unlink` | `pipelines cloud unlink` | Asks the server to forget the repo (`DELETE /v1/repos/self`: revokes the token and deletes its data) and removes it from `cloud.json` whatever happens, together with its ledger of what was sent (`sent/<repoId>.json`). If it was the last repo, it also removes the job. With no network, or if the server does not confirm (a `5xx`, for example), it warns, the repo is unlinked here, it exits 0 and its data stays on the server until deleted from the app. A `401` or a `404` count as confirmed: the server no longer had it. |
+| `cloud status` | `pipelines cloud status [--json]` | Says whether this repo is linked, to which account (its visible name), the server, the repo id, the date of the last good send, whether the server revoked it and whether the job is loaded. With `--json`, the same data as `{linked, accountName, server, repoId, lastSentAt, revoked, jobLoaded, problem}`; `accountName` is `null` when unknown (a repo linked with an earlier engine version, or an account with no name). |
+| `cloud heartbeat` | `pipelines cloud heartbeat [--backfill]` | What the job runs every 10 minutes: for each linked repo, sends the overview and the runs the server does not have yet. Writes one line per repo to stderr and always exits 0, so a network failure does not make the job fail. `--backfill` marks what is sent as history. |
 
 **The job freezes the path it was installed from.** On macOS the plist's
 `ProgramArguments` (on Linux, the `.service`'s `ExecStart`) holds the absolute path of `index.ts` as `import.meta.dir` sees it at
@@ -719,6 +728,118 @@ output:
 | `2` | The lock file itself is corrupt or unreadable. |
 | `3` | Another legitimate run of that pipeline is already in progress. |
 | `130` / `143` | The process was interrupted (`SIGINT`/`SIGTERM`) while holding the lock. |
+
+## What the cloud mode sends
+
+Pipelines Cloud is an **optional, paid** connector: without `pipelines cloud link`, the engine makes no network request
+for this and writes nothing. You subscribe from the app. Once a repo is linked, the engine sends a status summary, never
+the content of the runs, to `https://cloud.pipelines.start.cat` (or to whatever `PIPELINES_CLOUD_URL` says). What follows
+is the v1 contract field by field; every send carries `"schema": 1`.
+
+Pipelines Cloud is not available yet (the server and the Mac app are still in development); the connector ships now so
+it is ready when they launch.
+
+When it is sent:
+
+- **Heartbeat:** every 10 minutes the job (`pipelines cloud heartbeat`) sends the overview and the runs the server does
+  not have yet (those of the last 90 days, in batches of at most 200 runs and under 900 KB). A run whose `run.json`
+  cannot be read is skipped and counted in the log; the others are sent anyway. If the server refuses a batch (any `4xx`
+  except `401`, `408` and `429`, such as a `400 bad_request`), its runs are not marked as sent, the overview is sent again
+  without them, and the other batches continue if the refusal is about one particular run (a `runs.N...` field); if it
+  is about something else, or the overview alone is also refused, the repo stops sending for that round and the log says
+  `rejected` (so a server that refuses everything does not receive every batch every 10 minutes).
+- **While a run is in progress:** the runner reports each step in the background, without waiting, with that run and no
+  overview.
+- **When a run closes:** the runner sends its final state, after `notify`. It waits 5 seconds in total at most
+  (counting the machine name, for which it stops waiting for `scutil` after 1.5 s) and never makes the run fail.
+
+How each server answer is handled: a `401` that revokes the token stops the sending (below); a `408`, a `429` and any
+`5xx` count as offline (retried on the next round); any other `4xx` is a refusal.
+
+If the server answers `401 token_revoked` or `401 token_unknown`, the engine stops sending from that repo and
+`cloud status` marks it as revoked; it has to be linked again with a new code.
+
+### What is sent
+
+`POST /v1/ingest` carries `{ "schema": 1, "machine", "backfill", "panorama", "runs" }`. The reports of a run in progress
+carry `panorama: null` and a single run.
+
+**`machine`** (also in `cloud link`):
+
+| Field | Content |
+|---|---|
+| `id` | A UUID v4 the engine creates when the first repo is linked; shared by all the repos on the machine. |
+| `name` | macOS: the computer name (`/usr/sbin/scutil --get ComputerName`; if it fails or takes longer than 1.5 s, the host name). Linux: the host name. |
+| `os` | `macos` or `linux`. |
+| `scheduler` | `launchd`, `systemd` or `—`. |
+| `timeZone` | An IANA zone, the one in `status --json`. |
+| `engineVersion` | The engine version. |
+
+**`panorama`**: `generatedAt`; `summary` (`line`, `tone`, `sub`); and `pipelines`, one entry per pipeline with: `name`,
+`description`, `verdict` (`line`, `tone`), `trigger` (`installed`, `drifted`, `not-installed`, `disabled` or
+`no-trigger`), `work` (`working`, `failing`, `stuck`, `silent` or `never-worked`), `contradiction`, `consecutiveSkips`,
+`triggers` (the cron expressions from the YAML), `next` (next run, ISO UTC or `null`), `nextReason` and `lastRunId`. A
+pipeline that cannot be read travels only as `{ name, error }`, where `error` is the first paragraph of the engine's
+message, at most 200 characters (199 and `…` if longer): the line of the YAML that failed, which the parser quotes after
+a blank line, is not sent. `tone` is `bad`, `warn`, `live`, `neutral` or `ok`.
+
+**`runs`** (up to 200 per request, and the whole body under 900 KB), each a `RunSummary`:
+
+| Field | Content |
+|---|---|
+| `pipeline`, `id` | The pipeline name and the run directory (the id used by `pipelines show`). |
+| `status` | `running`, `success`, `failed` or `skipped`. |
+| `startedAt`, `finishedAt`, `durationMs` | ISO UTC dates and the duration. |
+| `costUsd` | The total cost of the run, in USD. |
+| `forced`, `skipReason` | Whether it was started with `--force`, and the reason for a skip. |
+| `steps` | Per step: `id`, `type` (`shell` or `agent`), `status`, `durationMs`, `costUsd`, `capUsd` (the `max_cost_usd` of the `agent` step), `skipReason` and `blockedActions`. |
+| `failedStep` | The id of the step that failed. |
+| `errorTail` | The last lines of the error, clipped; see [Error clipping](#error-clipping). |
+| `blockedActions` | The sum of the denied actions of the steps. |
+
+In a run in progress, steps with a record carry their status, the first declared step without a record is `running` and
+the rest are `pending`. In a finished run, a declared step without a record is `skipped` with
+`skipReason: "not reached"`.
+
+**`cloud link`** also sends `code` (the code from the app) and `repo.name`, which is **only the last segment of the
+repo's path** (`my-pipelines`, not `~/my-pipelines`).
+
+`backfill: true` marks the history from the 90 days before the repo was linked: it is stored, but never raises alerts.
+
+### What is never sent
+
+Logs, step outputs (`outputs`), `effects`, `params`, prompts, secrets and the `.env`, file contents, the pipeline YAML,
+full paths as a field, `toolsUsed`, input and output tokens, and the run's `notify`.
+
+`errorTail` and the `skipReason` values can carry free text: they are written by the process that failed or by the
+guard, and only the last lines of the error travel, clipped. Whatever a command prints on those lines (a full path, a
+host name, an undeclared token) travels as is. The engine only replaces with `[redacted]` the secrets declared in
+`requires`; do not print secrets to stderr. The `error` of a pipeline that cannot be read is free text too, though short
+and written by the engine: it can name a field or a step of the YAML, or the path of a file that could not be opened,
+but not the line of the YAML that failed.
+
+### Error clipping
+
+The `error` of the failed step is taken, split on newlines and on `" / "` (which is how the engine joins stderr lines),
+each line is trimmed, the last 5 non-empty lines are kept joined with `\n` and, if they exceed 500 characters, the last
+499 are kept preceded by `…`. Characters are code points, so a cut never splits an emoji. The server applies the same
+clipping again on receipt.
+
+### Where everything lives (cloud)
+
+| What | Where | Notes |
+|---|---|---|
+| `cloud.json` | macOS: `~/Library/Application Support/pipelines/cloud.json`. Linux: `${XDG_CONFIG_HOME:-~/.config}/pipelines/cloud.json`. With `PIPELINES_CLOUD_DIR`, in that folder. | Holds the machine id, the server (one for all its repos) and, per repo (by its real path), the `repoId`, the token, the account name and the link date. Folder `700`, file `600`; written atomically. It is a secret: do not commit it. |
+| `sent/<repoId>.json` | In the same folder as `cloud.json`. | What has already been sent for each repo (`pipeline/run-id` and a fingerprint of its state), so nothing is sent twice. Only updated after a `204`; its date is the last good send that `cloud status` shows. Deleting it only makes everything be sent again, without duplicating anything. `cloud unlink` deletes it. |
+| Job `cat.start.pipelines-cloud` | macOS: `~/Library/LaunchAgents/cat.start.pipelines-cloud.plist`, with `StartInterval` of 600 s and `RunAtLoad`. Linux: `cat.start.pipelines-cloud.service` and `.timer` in `~/.config/systemd/user/`, with `OnBootSec=2min` and `OnUnitActiveSec=10min`. | Runs `pipelines cloud heartbeat`. Installed by `cloud link` and removed by `cloud unlink` when the last repo is released. It carries no pipeline name, so `status` and `uninstall` do not see it. On Linux, linger is needed, and `cloud link` warns if it is missing. |
+| Job log | macOS: `~/Library/Logs/pipelines-cloud.log`. Linux: `~/.local/state/pipelines/logs/pipelines-cloud.log` (or `$XDG_STATE_HOME/pipelines/logs/`). | One line per repo and round: `cloud: <repo>: sent`, `offline`, `revoked`, `skipped`, `rejected <code> <field>` (the server refused a batch) or `error: ...`. If some runs could not be read, the line ends with `(N unreadable runs skipped)`. |
+
+Environment variables:
+
+| Variable | Effect |
+|---|---|
+| `PIPELINES_CLOUD_URL` | The server to link to and send to (default `https://cloud.pipelines.start.cat`). Useful for tests; when linking, it is stored in `cloud.json`. |
+| `PIPELINES_CLOUD_DIR` | The folder for `cloud.json` and `sent/` instead of the default one. |
 
 ## `.runs/`: what is persisted
 

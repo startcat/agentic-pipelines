@@ -39,6 +39,7 @@ the commands and what gets persisted is in [`docs/reference.md`](docs/reference.
 - [Operating day to day](#operating-day-to-day)
 - [Putting a pipeline on a schedule](#putting-a-pipeline-on-a-schedule)
 - [Writing pipelines that survive the night](#writing-pipelines-that-survive-the-night)
+- [Pipelines Cloud (optional)](#pipelines-cloud-optional)
 - [Developing the engine](#developing-the-engine)
 - [Further reading](#further-reading)
 - [License](#license)
@@ -754,6 +755,60 @@ Beyond the linter, these are the conventions every pipeline should follow:
   raises an alert.
 - A step whose predecessor was skipped is skipped in cascade: a missing
   reference in a step-level `when:` counts as false, not as an error.
+
+## Pipelines Cloud (optional)
+
+> Pipelines Cloud is not available yet: the server and the Mac app are still in development. The connector ships now so
+> it is ready when they launch; until then `pipelines cloud link` has no server to talk to.
+
+Pipelines Cloud is an **optional, paid** connector that lets you see, from the Mac app, how your pipelines are doing
+across all your machines: each repo's overview, the runs, the spend, and alerts when a run fails or an always-on
+machine goes quiet. You subscribe from the app. If you never link a repo, the engine makes no network request for this:
+everything else works exactly as before.
+
+**Linking a repo.** In the app, ask for a code; then, from the data repo:
+
+```bash
+pipelines cloud link 7KQ-4MD     # the code from the app; it expires after 10 minutes and works once
+pipelines cloud status           # is it linked, to which account, when was the last good send, is the job loaded?
+```
+
+`link` stores a token in `cloud.json`, sends the history of the last 90 days (it is stored but never raises alerts),
+and installs a job (`cat.start.pipelines-cloud`) that sends a heartbeat every 10 minutes. From then on the runner also
+reports each step while a run is in progress and its final state when it closes, without slowing it down (it waits 5
+seconds at most). Each repo is linked separately; all the repos on a machine share the same job and the same server.
+
+**What is sent, and what is not.** A status summary travels:
+
+- about the machine: its own id, its name, the system (`macos` or `linux`), the scheduler, the time zone and the engine
+  version;
+- about each pipeline: name, description, verdict, trigger and work status, the cron expressions from the YAML and the
+  next run; if it cannot be read, only its name and a short engine message saying why (the first paragraph of the
+  error, 200 characters at most);
+- about each run: pipeline, id, status, dates, duration, cost, whether it was forced, the reason for a skip and, per
+  step, its id, type, status, duration, cost, spend cap and denied actions;
+- about the repo: only the last segment of its path (`my-pipelines`, not `~/my-pipelines`);
+- if a run failed: the step that failed and the last lines of its error, at most 5 lines and 500 characters. That text
+  (and the reason for a skip) is written by the process or the guard, so whatever a command prints when it fails can
+  travel inside it: paths, host names or an undeclared token. Secrets declared in `requires` are replaced with
+  `[redacted]`; do not print secrets to stderr. The message of a pipeline that cannot be read is free text too: it can
+  name a field or a step of the YAML, or the path of a file that could not be opened, but not the line of the YAML
+  that failed.
+
+**Never sent:** logs, step outputs, prompts, `params`, secrets or `.env`, file contents, the pipeline YAML, or full
+paths as a field (one can appear inside the error text). The exact fields, the error clipping and where everything
+lives (`cloud.json`, the ledger of what was sent, and the job) are in
+[`docs/reference.md`](docs/reference.md#what-the-cloud-mode-sends).
+
+**Unlinking.**
+
+```bash
+pipelines cloud unlink           # the server revokes the token and deletes the repo's data; its entry here is removed
+```
+
+If it was the last linked repo, `unlink` also removes the job. With no network, or if the server does not confirm the
+deletion, the repo is unlinked on the machine (with a warning) and its data stays on the server until you delete it
+from the app. At any time you can remove a repo, a machine or the whole account from the app.
 
 ## Developing the engine
 
