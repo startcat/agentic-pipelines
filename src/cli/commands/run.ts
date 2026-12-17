@@ -5,22 +5,23 @@ import { resolvedEnvNames } from '../../params/env-names.ts';
 import { resolveParams } from '../../params/resolve.ts';
 import { hasBlockingFailures, preflight } from '../../preflight/check.ts';
 import { runPipeline } from '../../runner/orchestrate.ts';
-import { RunStore } from '../../runs/store.ts';
+import { RunStore, type RunRecord } from '../../runs/store.ts';
 import { collectAgentAuth, collectSecrets, loadLocalParams, loadPipeline } from '../context.ts';
 import { withLock } from '../lock.ts';
 import {
   collectSetFlag,
   EXIT_FAILURE,
   KO,
-  notifyRunClosed,
   OK,
   parseSetFlags,
   printPreflight,
+  RUN_HOOKS,
+  type RunHooks,
   withContext,
 } from '../shared.ts';
 import { unknownToolWarnings } from '../warnings.ts';
 
-export function registerRun(program: Command): void {
+export function registerRun(program: Command, hooks: RunHooks = RUN_HOOKS): void {
   program
     .command('run')
     .argument('<name>')
@@ -67,6 +68,8 @@ export function registerRun(program: Command): void {
           }
         }
 
+        // The run as it was closed, whichever way: what the cloud is told last.
+        const closed: { run?: RunRecord } = {};
         await withLock(
           ctx.root,
           name,
@@ -89,8 +92,9 @@ export function registerRun(program: Command): void {
               // what gets notified is already the closed record, not the
               // starting one.
               await store.finishRun(run, 'skipped', guards.reason);
+              closed.run = run;
               console.log(`skipped: ${guards.reason}`);
-              await notifyRunClosed(pipeline, run, ctx, store);
+              await hooks.notify(pipeline, run, ctx, store);
               return;
             }
 
@@ -102,9 +106,11 @@ export function registerRun(program: Command): void {
               secrets: collectSecrets(ctx, resolvedEnvNames(pipeline.requires.env, params)),
               agentAuth: collectAgentAuth(ctx),
               forced: opts.force,
+              onRunChanged: hooks.observer(ctx.root),
             });
+            closed.run = record;
 
-            await notifyRunClosed(pipeline, record, ctx, store);
+            await hooks.notify(pipeline, record, ctx, store);
 
             for (const id of Object.keys(record.steps)) {
               const step = record.steps[id]!;
@@ -120,9 +126,12 @@ export function registerRun(program: Command): void {
           async () => {
             const blocked = await store.createRun(name, pipeline.version, params);
             await store.finishRun(blocked, 'skipped', 'already_running');
-            await notifyRunClosed(pipeline, blocked, ctx, store);
+            closed.run = blocked;
+            await hooks.notify(pipeline, blocked, ctx, store);
           },
         );
+        // Outside the lock: the next run of this pipeline never waits for the server.
+        if (closed.run) await hooks.reportFinal(ctx.root, closed.run, pipeline);
       });
     });
 }

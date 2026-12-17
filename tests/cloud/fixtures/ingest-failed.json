@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "machine": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "test-machine",
+    "os": "linux",
+    "scheduler": "systemd",
+    "timeZone": "Europe/Madrid",
+    "engineVersion": "0.1.0"
+  },
+  "backfill": false,
+  "panorama": null,
+  "runs": [
+    {
+      "pipeline": "site-checks",
+      "id": "2026-12-17T09-00-00Z-d4e5f6",
+      "status": "failed",
+      "startedAt": "2026-12-17T09:00:00.000Z",
+      "finishedAt": "2026-12-17T09:02:05.000Z",
+      "durationMs": 125000,
+      "costUsd": 1.75,
+      "forced": true,
+      "skipReason": null,
+      "steps": [
+        {
+          "id": "fetch",
+          "type": "shell",
+          "status": "success",
+          "durationMs": 900,
+          "costUsd": null,
+          "capUsd": null,
+          "skipReason": null,
+          "blockedActions": 0
+        },
+        {
+          "id": "review",
+          "type": "agent",
+          "status": "failed",
+          "durationMs": 120000,
+          "costUsd": 1.75,
+          "capUsd": 2.5,
+          "skipReason": null,
+          "blockedActions": 2
+        },
+        {
+          "id": "publish",
+          "type": "shell",
+          "status": "skipped",
+          "durationMs": null,
+          "costUsd": null,
+          "capUsd": null,
+          "skipReason": "not reached",
+          "blockedActions": 0
+        },
+        {
+          "id": "cleanup",
+          "type": "shell",
+          "status": "success",
+          "durationMs": 50,
+          "costUsd": null,
+          "capUsd": null,
+          "skipReason": null,
+          "blockedActions": 0
+        }
+      ],
+      "failedStep": "review",
+      "errorTail": "line 8: something went wrong in the review step\nline 9: something went wrong in the review step\nline 10: something went wrong in the review step\nline 11: something went wrong in the review step\nline 12: something went wrong in the review step",
+      "blockedActions": 2
+    }
+  ]
+}

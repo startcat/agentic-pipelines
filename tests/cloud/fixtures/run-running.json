@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-17T08-00-00Z-a1b2c3",
+  "pipeline": "site-checks",
+  "pipelineVersion": 1,
+  "status": "running",
+  "startedAt": "2026-12-17T08:00:00.000Z",
+  "params": { "secretParam": "do-not-send" },
+  "steps": {
+    "fetch": {
+      "id": "fetch",
+      "status": "success",
+      "startedAt": "2026-12-17T08:00:00.100Z",
+      "durationMs": 1200,
+      "outputs": { "page": "/Users/someone/private/page.html" },
+      "effects": ["wrote /Users/someone/private/page.html"],
+      "attempts": 1
+    }
+  }
+}

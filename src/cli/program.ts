@@ -3,6 +3,7 @@
  * and the plugin's tests read its surface to check every command a skill cites.
  */
 import { Command } from 'commander';
+import { registerCloud } from './commands/cloud.ts';
 import { registerDoctor } from './commands/doctor.ts';
 import { registerInstall } from './commands/install.ts';
 import { registerResume } from './commands/resume.ts';
@@ -47,5 +48,6 @@ export function buildProgram(): Command {
   registerStatus(program);
   registerShow(program);
   registerWeb(program);
+  registerCloud(program);
   return program;
 }

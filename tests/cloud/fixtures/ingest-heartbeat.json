@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "machine": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "test-machine",
+    "os": "linux",
+    "scheduler": "systemd",
+    "timeZone": "Europe/Madrid",
+    "engineVersion": "0.1.0"
+  },
+  "backfill": false,
+  "panorama": {
+    "generatedAt": "2026-12-17T08:05:00.000Z",
+    "summary": {
+      "line": "1 pipeline needs attention",
+      "tone": "bad",
+      "sub": "site-checks failed on its last run"
+    },
+    "pipelines": [
+      {
+        "name": "site-checks",
+        "description": "Checks a site and publishes a report",
+        "verdict": {
+          "line": "Failing",
+          "tone": "bad"
+        },
+        "trigger": "installed",
+        "work": "failing",
+        "contradiction": false,
+        "consecutiveSkips": 0,
+        "triggers": [
+          "0 9 * * *"
+        ],
+        "next": "2026-12-18T08:00:00.000Z",
+        "nextReason": null,
+        "lastRunId": "2026-12-17T09-00-00Z-d4e5f6"
+      },
+      {
+        "name": "weekly-report",
+        "description": "Manual report",
+        "verdict": {
+          "line": "Never worked",
+          "tone": "neutral"
+        },
+        "trigger": "no-trigger",
+        "work": "never-worked",
+        "contradiction": false,
+        "consecutiveSkips": 0,
+        "triggers": [],
+        "next": null,
+        "nextReason": "manual",
+        "lastRunId": null
+      },
+      {
+        "name": "broken-one",
+        "error": "pipeline.yaml: steps: Required"
+      }
+    ]
+  },
+  "runs": []
+}
