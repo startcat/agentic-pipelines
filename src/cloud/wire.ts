@@ -1,4 +1,4 @@
-/** The wire types of the Pipelines Cloud contract v1 (contrato-v1, "Tipos compartidos"). */
+/** The wire types of the Pipelines Cloud contract v1. */
 
 export type Machine = {
   id: string;

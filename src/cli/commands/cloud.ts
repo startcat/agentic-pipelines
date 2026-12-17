@@ -50,7 +50,7 @@ async function link(code: string): Promise<void> {
     if (existing && existing.server !== server) {
       const others = Object.entries(existing.repos).filter(([key, repo]) => key !== old?.key && !repo.revoked);
       if (others.length > 0) {
-        fail(`This machine is linked to ${existing.server}. Unlink its repos first, or use another PIPELINES_CLOUD_DIR.`);
+        fail(`This machine is linked to ${existing.server}. Unlink its repos first.`);
       }
     }
     const machineId = existing?.machineId ?? randomUUID();

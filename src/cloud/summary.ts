@@ -9,8 +9,8 @@ const TAIL_CHARS = 500;
 const PIPELINE_ERROR_CHARS = 200;
 
 /**
- * The last 5 non-empty lines of a step error, at most 500 characters (contract
- * "Error clipping"). Splits on newlines and on " / ", which is how the shell
+ * The last 5 non-empty lines of a step error, at most 500 characters (see "Error clipping"
+ * in docs/reference.md). Splits on newlines and on " / ", which is how the shell
  * runner joins the stderr tail. Over 500, the last 499 preceded by `…`.
  * Characters are code points: a cut never splits a surrogate pair, which a
  * strict JSON decoder would refuse.

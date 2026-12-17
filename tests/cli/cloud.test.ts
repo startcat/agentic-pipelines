@@ -164,7 +164,7 @@ describe('pipelines cloud link', () => {
     const before = readFileSync(join(cloud, 'cloud.json'), 'utf8');
     const r = await cli(['cloud', 'link', 'BBB-222'], { url: other.url, cwd: repoB });
     expect(r.code).toBe(1);
-    expect(r.err).toContain(`This machine is linked to ${first.url}. Unlink its repos first, or use another PIPELINES_CLOUD_DIR.`);
+    expect(r.err).toContain(`This machine is linked to ${first.url}. Unlink its repos first.`);
     expect(other.seen).toHaveLength(0);
     expect(readFileSync(join(cloud, 'cloud.json'), 'utf8')).toBe(before);
   });
