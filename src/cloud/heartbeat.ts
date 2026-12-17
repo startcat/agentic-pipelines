@@ -122,8 +122,12 @@ function refused(res: CloudResult): res is Extract<CloudResult, { kind: 'http' }
  * One repo's signal of life: the overview plus the runs the server lacks, in
  * batches of up to 200 runs and under 1 MiB (only the first carries the
  * overview). The ledger moves only on a 204. A batch the server refuses (a 4xx
- * other than 401) is not marked sent, the overview goes again without its runs
- * if that batch carried it, and the next batches still go. Throws if the repo
+ * other than 401, 408 and 429) is not marked sent. A refusal about one run
+ * (field `runs.N…`) skips that batch, the overview goes again without its runs
+ * and the next batches still go. A refusal about the overview (`panorama.…`)
+ * sends the same runs again without it and carries on without it. Any other
+ * refusal (`machine.…`, a schema error, no field), or the overview alone being
+ * refused too, stops the repo for this cycle (at most 2 requests). Throws if the repo
  * cannot be read; the caller carries on with the next.
  */
 export async function heartbeatRepo(
@@ -136,10 +140,10 @@ export async function heartbeatRepo(
   const env = opts.env ?? process.env;
   const request = opts.request ?? cloudRequest;
   const ctx = await loadRepoContext(root);
-  const full = toPanorama(await buildStatusJson(ctx, undefined, opts.now, opts.facts ?? collectJobFacts));
-  const kept = full.pipelines.filter((p) => p.name.length <= MAX_PIPELINE_NAME);
-  const longNames = full.pipelines.length - kept.length;
-  const panorama: Panorama = { ...full, pipelines: kept };
+  const fits = (name: string): boolean => name.length <= MAX_PIPELINE_NAME;
+  const longNames = (await listPipelineNames(ctx)).filter((n) => !fits(n)).length;
+  // The summary and the costs are computed from the kept pipelines only.
+  const panorama: Panorama = toPanorama(await buildStatusJson(ctx, undefined, opts.now, opts.facts ?? collectJobFacts, fits));
   const since = opts.now.getTime() - WINDOW_DAYS * DAY_MS;
   const { summaries, unreadable } = await recentSummaries(ctx, since);
   const ledger = readLedger(repo.repoId, env);
@@ -164,25 +168,41 @@ export async function heartbeatRepo(
   let rejected: { error: string; field?: string } | null = null;
   for (const [i, batch] of batches.entries()) {
     const overview = i === 0 ? panorama : null;
-    const res = await send(overview, batch);
-    if (tokenRejected(res)) return revoked();
-    if (res.kind === 'ok' && res.status === 204) {
+    let res = await send(overview, batch);
+    let carried = overview;
+    // Where a 204 lands: the runs of this batch are now the server's.
+    const accepted = (): void => {
       for (const s of batch) ledger[ledgerKey(s)] = fingerprint(s);
       writeLedger(repo.repoId, ledger, env);
+    };
+    if (tokenRejected(res)) return revoked();
+    if (res.kind === 'ok' && res.status === 204) {
+      accepted();
       continue;
     }
     if (!refused(res)) return { outcome: 'offline', unreadable, longNames };
     rejected ??= { error: res.error, ...(res.field !== undefined ? { field: res.field } : {}) };
-    // A refusal that is not about one run (no `runs.N` field) means the server
-    // refuses everything this repo sends: stop instead of resending it all.
-    let stop = !res.field?.startsWith('runs.');
-    if (overview !== null && batch.length > 0) {
+    if (carried !== null && batch.length > 0 && res.field?.startsWith('panorama.')) {
+      // The overview is what the server refused: the runs go again without it.
+      res = await send(null, batch);
+      carried = null;
+      if (tokenRejected(res)) return revoked();
+      if (res.kind === 'ok' && res.status === 204) {
+        accepted();
+        continue;
+      }
+      if (!refused(res)) return { outcome: 'offline', unreadable, longNames };
+    } else if (carried !== null && batch.length > 0) {
       // The overview still lands, without the runs the server refused.
-      const again = await send(overview, []);
+      const again = await send(carried, []);
       if (tokenRejected(again)) return revoked();
-      if (refused(again)) stop = true;
+      if (refused(again)) break;
     }
-    if (stop) break;
+    // A refusal about one run (`runs.N...`) or about the overview skips this batch and
+    // carries on; anything else (machine, schema, no field) means the server refuses
+    // everything this repo sends: stop for this cycle instead of resending it all.
+    const field = res.field ?? '';
+    if (!field.startsWith('runs.') && !field.startsWith('panorama.')) break;
   }
   return rejected ? { outcome: 'rejected', ...rejected, unreadable, longNames } : { outcome: 'sent', unreadable, longNames };
 }

@@ -19,8 +19,10 @@ export async function buildStatusJson(
   name: string | undefined,
   now: Date,
   facts: FactsSource = collectJobFacts,
+  /** Leaves pipelines out of the overview, its summary and its costs (the cloud heartbeat drops over-long names). */
+  include: (name: string) => boolean = () => true,
 ): Promise<StatusJson> {
-  const all = await listPipelineNames(ctx);
+  const all = (await listPipelineNames(ctx)).filter(include);
   let names = all;
   if (name !== undefined) {
     if (!all.includes(name)) await loadPipeline(ctx, name);

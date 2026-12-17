@@ -132,7 +132,8 @@ export function cloudObserver(root: string, opts: ObserverOptions = {}): ((run: 
     const runs = new Map<string, State>();
 
     const launch = (pipeline: string, id: string, state: State): void => {
-      // `--no-env-file`: Bun would load the data repo's .env (the cwd) and a line there could pick programs.
+      // `--no-env-file` only stops the child loading the data repo's `.env` itself (its cwd): it still
+      // inherits the parent's environment, which is `childEnv`.
       const child = spawn([process.execPath, '--no-env-file', 'run', CLI_ENTRY, '--repo', root, 'cloud', 'push-run', pipeline, id], {
         cwd: root,
         env: childEnv,

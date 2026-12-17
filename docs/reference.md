@@ -744,17 +744,21 @@ When it is sent:
 - **Heartbeat:** every 10 minutes the job (`pipelines cloud heartbeat`) sends the overview and the runs the server does
   not have yet (those of the last 90 days, in batches of at most 200 runs and under 900 KB). A run whose `run.json`
   cannot be read is skipped and counted in the log; the others are sent anyway. If the server refuses a batch (any `4xx`
-  except `401`, `408` and `429`, such as a `400 bad_request`), its runs are not marked as sent, the overview is sent again
-  without them, and the other batches continue if the refusal is about one particular run (a `runs.N...` field); if it
-  is about something else, or the overview alone is also refused, the repo stops sending for that round and the log says
-  `rejected` (so a server that refuses everything does not receive every batch every 10 minutes).
+  except `401`, `408` and `429`, such as a `400 bad_request`), its runs are not marked as sent, the log says `rejected`,
+  and the other batches continue if the refusal is about a run (`runs.N...`) or about the overview (those runs are sent
+  again without it); if it is about anything else, or the overview alone is also refused, the repo stops sending for that
+  round (so a server that refuses everything does not receive every batch every 10 minutes).
 - **While a run is in progress:** the runner reports each step in the background, without waiting, with that run and no
   overview.
 - **When a run closes:** the runner sends its final state, after `notify`. It waits 5 seconds in total at most
   (counting the machine name, for which it stops waiting for `scutil` after 1.5 s) and never makes the run fail.
 
-How each server answer is handled: a `401` that revokes the token stops the sending (below); a `408`, a `429` and any
-`5xx` count as offline (retried on the next round); any other `4xx` is a refusal.
+How each server answer is handled: a `401` that revokes the token stops the sending (below); a `401` that is not about
+the token, a `408`, a `429` and any `5xx` count as offline (retried on the next round); any other `4xx` is a refusal.
+On a refusal: if it is about a run (`runs.N...`), that batch is skipped and the rest go on; if it is about the overview
+(`panorama...`), those runs are sent again without it and the remaining batches go on without the overview; if it is
+about anything else (`machine...`, a schema error or no field), or a resend with `runs: []` is refused, sending stops for
+this round and is retried on the next heartbeat.
 
 If the server answers `401 token_revoked` or `401 token_unknown`, the engine stops sending from that repo and
 `cloud status` marks it as revoked; it has to be linked again with a new code.

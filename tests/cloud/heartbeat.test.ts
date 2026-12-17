@@ -115,6 +115,9 @@ describe('heartbeatRepo', () => {
     expect(srv.bodies).toHaveLength(1);
     const names = (srv.bodies[0]!.panorama as { pipelines: { name: string }[] }).pipelines.map((p) => p.name);
     expect(names).toContain('demo');
+    const sent = srv.bodies[0]!.panorama as { summary: { sub: string } };
+    expect(sent.summary.sub).not.toContain('unreadable');
+    expect(sent.summary.sub).toStartWith(`${names.length} pipeline`);
     expect(names.every((n) => n.length <= 200)).toBe(true);
     expect((srv.bodies[0]!.runs as { pipeline?: string }[]).every((r) => (r.pipeline ?? '').length <= 200)).toBe(true);
   });
@@ -262,6 +265,37 @@ describe('heartbeatRepo', () => {
     expect(await beat(root, repo, cfg)).toBe('rejected bad_request runs.3.name');
     // batch 1 refused, the overview again without runs, then batches 2 and 3.
     expect(srv.bodies.map((b) => b.runs.length)).toEqual([200, 0, 200, 52]);
+  });
+
+  const manyRuns = async (root: string) => {
+    for (let i = 0; i < 450; i++) {
+      const hh = String(Math.floor(i / 60)).padStart(2, '0');
+      const mm = String(i % 60).padStart(2, '0');
+      await addRun(root, `2026-08-20T${hh}-${mm}-00-000Z`);
+    }
+  };
+
+  test('a refused overview (panorama.*) does not stop the runs: they go on without it', async () => {
+    const srv = fake((_n, body) =>
+      body.panorama !== null ? Response.json({ error: 'bad_request', field: 'panorama.pipelines.0.name' }, { status: 400 }) : new Response(null, { status: 204 }),
+    );
+    const { root, cfg, repo } = await setup(srv.url);
+    await manyRuns(root);
+    expect(await beat(root, repo, cfg)).toBe('rejected bad_request panorama.pipelines.0.name');
+    // the first batch with the overview (refused), the same runs without it, then the other two.
+    expect(srv.bodies.map((b) => [b.panorama === null, b.runs.length])).toEqual([[false, 200], [true, 200], [true, 200], [true, 52]]);
+    expect(Object.keys(readLedger('repo-1'))).toHaveLength(452);
+  });
+
+  test('a refusal about the machine or with no field stops after at most 2 requests', async () => {
+    for (const answer of [{ error: 'bad_request', field: 'machine.id' }, { error: 'bad_request' }]) {
+      const srv = fake(() => Response.json(answer, { status: 400 }));
+      const { root, cfg, repo } = await setup(srv.url);
+      await manyRuns(root);
+      await beat(root, repo, cfg);
+      expect(srv.bodies.length).toBeLessThanOrEqual(2);
+      expect(Object.keys(readLedger('repo-1'))).toHaveLength(0);
+    }
   });
 
   test('batches are sized under 1 MiB', async () => {
